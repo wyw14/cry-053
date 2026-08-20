@@ -67,8 +67,14 @@ func (a *Application) Approve(id, actor string) error {
 	if err != nil {
 		return err
 	}
-	if p.State != domain.StatePending {
+	if err := validateTransition(p.State, domain.StatePublished, "approve"); err != nil {
+		return err
+	}
+	if !canPublish(p.State) {
 		return fmt.Errorf("package state %s cannot be approved", p.State)
+	}
+	if p.Version < 0 {
+		return fmt.Errorf("package version %d cannot be approved", p.Version)
 	}
 	p.State = domain.StatePublished
 	p.Version++
@@ -78,7 +84,7 @@ func (a *Application) Approve(id, actor string) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	a.event(id, "published", actor, "approval completed")
+	a.event(id, "published", actor, transitionDescription(p.State, domain.StatePublished))
 	return nil
 }
 func (a *Application) Withdraw(id, actor string) error {
