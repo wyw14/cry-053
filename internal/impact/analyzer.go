@@ -1,22 +1,36 @@
 package impact
 
-import "cry-053/internal/domain"
+import (
+	"cry-053/internal/domain"
+	"sort"
+)
 
-func Analyze(p domain.ConfigPackage, all []domain.ConfigPackage) domain.Impact {
-	out := domain.Impact{PackageID: p.ID, Consumers: map[string][]string{}}
-	names := map[string]bool{}
-	for _, s := range p.Sources {
-		names[s.Name] = true
-		out.Affected = append(out.Affected, s.Name)
+type impactScope struct {
+	packageID string
+	names     map[string]bool
+	affected  []string
+}
+
+func newImpactScope(pkg domain.ConfigPackage) impactScope {
+	scope := impactScope{packageID: pkg.ID, names: map[string]bool{}, affected: []string{}}
+	for _, source := range pkg.Sources {
+		scope.names[source.Name] = true
+		scope.affected = append(scope.affected, source.Name)
 	}
-	for _, other := range all {
-		for _, s := range other.Sources {
-			for _, ref := range s.References {
-				if names[ref] {
-					out.Consumers[ref] = append(out.Consumers[ref], other.ID+"/"+s.Name)
-				}
-			}
-		}
+	sort.Strings(scope.affected)
+	return scope
+}
+
+func consumerIndex(packages []domain.ConfigPackage) map[string][]string {
+	return ReverseDependencies(packages)
+}
+
+func Analyze(pkg domain.ConfigPackage, all []domain.ConfigPackage) domain.Impact {
+	scope := newImpactScope(pkg)
+	out := domain.Impact{PackageID: scope.packageID, Consumers: map[string][]string{}, Affected: scope.affected}
+	index := consumerIndex(all)
+	for name := range scope.names {
+		out.Consumers[name] = append(out.Consumers[name], index[name]...)
 	}
 	return out
 }
