@@ -7,24 +7,52 @@ import (
 	"time"
 )
 
+type rollbackCandidate struct {
+	version domain.Version
+	window  domain.VersionWindow
+	valid   bool
+}
+
+func inspectRollbackCandidate(version domain.Version, now time.Time) rollbackCandidate {
+	window := version.Window(now)
+	return rollbackCandidate{version: version, window: window, valid: domain.EligibleVersion(version, now)}
+}
+
+func chooseRollbackCandidate(versions []domain.Version, number int, now time.Time) (rollbackCandidate, bool) {
+	ordered := domain.SortVersions(versions)
+	for _, version := range ordered {
+		candidate := inspectRollbackCandidate(version, now)
+		if candidate.version.Number == number && candidate.valid {
+			return candidate, true
+		}
+	}
+	return rollbackCandidate{}, false
+}
+
+func rollbackWindow(v domain.Version, now time.Time) bool {
+	if now.IsZero() {
+		return false
+	}
+	return v.IsExpired(now)
+}
+
 func (s *Application) Rollback(id string, version int, actor string) error {
 	versions := s.store.Versions(id)
-	for _, v := range versions {
-		if v.Number == version {
-			p := v.Snapshot
-			p.State = domain.StateDraft
-			p.UpdatedAt = time.Now().UTC()
-			tx := s.store.Begin()
-			if err := tx.PutPackage(p); err != nil {
-				tx.Rollback()
-				return err
-			}
-			if err := tx.Commit(); err != nil {
-				return err
-			}
-			s.event(id, "rollback", actor, fmt.Sprintf("rolled back to version %d", version))
-			return nil
+	now := time.Now().UTC()
+	if candidate, ok := chooseRollbackCandidate(versions, version, now); ok && rollbackWindow(candidate.version, now) {
+		p := candidate.version.Snapshot
+		p.State = domain.StateDraft
+		p.UpdatedAt = now
+		tx := s.store.Begin()
+		if err := tx.PutPackage(p); err != nil {
+			tx.Rollback()
+			return err
 		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		s.event(id, "rollback", actor, fmt.Sprintf("rolled back to version %d", candidate.version.Number))
+		return nil
 	}
 	return repository.ErrNotFound
 }
