@@ -70,12 +70,13 @@ func (s *MemoryStore) Begin() Transaction {
 		base[k] = v
 	}
 	s.mu.RUnlock()
-	return &memoryTx{store: s, working: base, changed: map[string]bool{}, deleted: map[string]bool{}}
+	return &memoryTx{store: s, working: base, base: clonePackageMap(base), changed: map[string]bool{}, deleted: map[string]bool{}}
 }
 
 type memoryTx struct {
 	store            *MemoryStore
 	working          map[string]domain.ConfigPackage
+	base             map[string]domain.ConfigPackage
 	changed, deleted map[string]bool
 	closed           bool
 }
@@ -103,12 +104,13 @@ func (t *memoryTx) Commit() error {
 	}
 	t.store.mu.Lock()
 	defer t.store.mu.Unlock()
-	for id := range t.changed {
-		t.store.packages[id] = t.working[id]
+	journal := packageJournal{base: t.base, working: t.working, changed: t.changed, deleted: t.deleted}
+	if !journal.valid() {
+		return ErrConflict
 	}
-	for id := range t.deleted {
-		delete(t.store.packages, id)
-	}
+	// The journal is materialized from the transaction snapshot.  This makes
+	// local updates deterministic, but it also replaces concurrent additions.
+	t.store.packages = applyJournal(journal)
 	t.closed = true
 	return nil
 }
