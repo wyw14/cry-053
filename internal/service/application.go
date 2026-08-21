@@ -32,7 +32,7 @@ func (a *Application) Validate(ctx context.Context, body []byte) (domain.ConfigP
 		return domain.ConfigPackage{}, domain.ValidationReport{}, err
 	}
 	r.Package.UpdatedAt = time.Now().UTC()
-	report := a.engine.Validate(r.Package, r.Digest)
+	report := a.engine.Validate(r.Package, validationDigest(r.Package))
 	a.store.SaveReport(report)
 	return r.Package, report, nil
 }
@@ -40,6 +40,9 @@ func (a *Application) Import(ctx context.Context, p domain.ConfigPackage, actor 
 	report, err := a.store.GetReport(p.ID)
 	if err != nil {
 		return p, domain.ValidationReport{}, errors.New("package must be validated before import")
+	}
+	if err := checkValidationBinding(report, p); err != nil {
+		return p, report, err
 	}
 	if !report.Valid {
 		return p, report, errors.New("invalid package cannot be imported")
