@@ -16,6 +16,17 @@ type ConfigType struct {
 	Name      string
 	Required  []string
 	Sensitive []string
+	Rules     []FieldRule
+}
+
+// FieldRule describes the user-visible contract for one configuration value.
+type FieldRule struct {
+	Name      string
+	Aliases   []string
+	Required  bool
+	Sensitive bool
+	TrimSpace bool
+	MinLength int
 }
 
 type DataSource struct {
