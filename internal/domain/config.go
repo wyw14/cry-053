@@ -40,11 +40,12 @@ type ConfigPackage struct {
 }
 
 type ValidationIssue struct {
-	Code     string `json:"code"`
-	Path     string `json:"path"`
-	Line     int    `json:"line"`
-	Message  string `json:"message"`
-	Severity string `json:"severity"`
+	Code       string `json:"code"`
+	Path       string `json:"path"`
+	Line       int    `json:"line"`
+	Message    string `json:"message"`
+	Severity   string `json:"severity"`
+	Suggestion string `json:"suggestion,omitempty"`
 }
 
 type ValidationReport struct {

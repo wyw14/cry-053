@@ -27,6 +27,10 @@ func (s *Application) ValidateDetailed(ctx context.Context, body []byte) (domain
 			errorsCount++
 		}
 	}
-	result := domain.ImportReport{ID: parsed.Digest, PackageID: p.ID, Accepted: errorsCount == 0, SourceCount: len(p.Sources), ErrorCount: errorsCount, WarningCount: warnings, Issues: report.Issues, CreatedAt: time.Now().UTC(), DurationMillis: time.Since(start).Milliseconds()}
+	result := domain.ImportReport{
+		ID: parsed.Digest, PackageID: p.ID, Accepted: errorsCount == 0,
+		SourceCount: len(p.Sources), ErrorCount: errorsCount, WarningCount: warnings,
+		Issues: report.Issues, CreatedAt: time.Now().UTC(), DurationMillis: time.Since(start).Milliseconds(),
+	}
 	return p, report, result, nil
 }

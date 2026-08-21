@@ -20,3 +20,12 @@ func (l *Logger) Write(e domain.AuditEvent) {
 		_ = json.NewEncoder(l.out).Encode(e)
 	}
 }
+
+func (l *Logger) WriteImportReport(r domain.ImportReport, actor string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.out == nil {
+		return
+	}
+	_ = json.NewEncoder(l.out).Encode(map[string]any{"action": "import_report", "actor": actor, "package_id": r.PackageID, "accepted": r.Accepted, "issues": r.Issues})
+}
